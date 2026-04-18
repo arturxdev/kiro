@@ -1,6 +1,7 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 import type { DayEntry } from "@/types";
 import { randomUUID } from "expo-crypto";
+import { getWeekKeyFromDateKey } from "@/utils/week";
 
 export async function getByDate(
   db: SQLiteDatabase,
@@ -88,7 +89,7 @@ export async function create(
   const now = new Date().toISOString();
 
   await db.runAsync(
-    "INSERT INTO day_entry (id, date, category_id, title, description, photo_url, local_photo_uri, is_deleted, sync_status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'pending', ?, ?)",
+    "INSERT INTO day_entry (id, date, category_id, title, description, photo_url, local_photo_uri, is_favorite, is_deleted, sync_status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, 'pending', ?, ?)",
     [
       id,
       data.date,
@@ -103,6 +104,38 @@ export async function create(
   );
 
   return id;
+}
+
+export async function setFavorite(
+  db: SQLiteDatabase,
+  entryId: string,
+  weekDateKeys: string[]
+): Promise<void> {
+  if (weekDateKeys.length === 0) return;
+  const placeholders = weekDateKeys.map(() => "?").join(",");
+  const now = new Date().toISOString();
+
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      `UPDATE day_entry SET is_favorite = 0, sync_status = 'pending', updated_at = ? WHERE date IN (${placeholders}) AND is_favorite = 1`,
+      [now, ...weekDateKeys]
+    );
+    await db.runAsync(
+      "UPDATE day_entry SET is_favorite = 1, sync_status = 'pending', updated_at = ? WHERE id = ?",
+      [now, entryId]
+    );
+  });
+}
+
+export async function clearFavorite(
+  db: SQLiteDatabase,
+  entryId: string
+): Promise<void> {
+  const now = new Date().toISOString();
+  await db.runAsync(
+    "UPDATE day_entry SET is_favorite = 0, sync_status = 'pending', updated_at = ? WHERE id = ?",
+    [now, entryId]
+  );
 }
 
 export async function update(
@@ -203,6 +236,25 @@ export async function getByDateRangeGrouped(
   return map;
 }
 
+export async function getByWeekDateRangeGrouped(
+  db: SQLiteDatabase,
+  startDate: string,
+  endDate: string
+): Promise<Map<string, DayEntry[]>> {
+  const entries = await db.getAllAsync<DayEntry>(
+    "SELECT * FROM day_entry WHERE date BETWEEN ? AND ? AND is_deleted = 0 ORDER BY date, created_at",
+    [startDate, endDate]
+  );
+  const map = new Map<string, DayEntry[]>();
+  for (const entry of entries) {
+    const weekKey = getWeekKeyFromDateKey(entry.date);
+    const existing = map.get(weekKey);
+    if (existing) existing.push(entry);
+    else map.set(weekKey, [entry]);
+  }
+  return map;
+}
+
 // --- Image upload queue ---
 
 export async function getPendingImageUploads(
@@ -242,20 +294,22 @@ export async function upsertFromServer(
     title: string;
     description: string | null;
     photo_url: string | null;
+    is_favorite?: boolean;
     is_deleted: boolean;
     created_at: string;
     updated_at: string;
   }
 ): Promise<void> {
   await db.runAsync(
-    `INSERT INTO day_entry (id, date, category_id, title, description, photo_url, is_deleted, sync_status, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'synced', ?, ?)
+    `INSERT INTO day_entry (id, date, category_id, title, description, photo_url, is_favorite, is_deleted, sync_status, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        date = excluded.date,
        category_id = excluded.category_id,
        title = excluded.title,
        description = excluded.description,
        photo_url = excluded.photo_url,
+       is_favorite = excluded.is_favorite,
        is_deleted = excluded.is_deleted,
        sync_status = 'synced',
        updated_at = excluded.updated_at
@@ -267,6 +321,7 @@ export async function upsertFromServer(
       record.title,
       record.description,
       record.photo_url,
+      record.is_favorite ? 1 : 0,
       record.is_deleted ? 1 : 0,
       record.created_at,
       record.updated_at,

@@ -20,6 +20,7 @@ export interface DayEntry {
   description?: string;
   photo_url?: string;
   local_photo_uri?: string;
+  is_favorite: number; // 0 or 1
   is_deleted: number; // 0 or 1
   sync_status: SyncStatus;
   created_at: string;

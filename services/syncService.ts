@@ -87,6 +87,7 @@ export async function sync(
         title: e.title,
         description: e.description ?? null,
         photo_url: e.photo_url ?? null,
+        is_favorite: e.is_favorite === 1,
         is_deleted: e.is_deleted === 1,
         created_at: e.created_at,
         updated_at: e.updated_at,

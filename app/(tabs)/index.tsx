@@ -1,40 +1,31 @@
-import { PhotoMonthSection } from "@/components/grid/PhotoMonthSection";
+import { WeekGrid } from "@/components/grid/WeekGrid";
 import { COLORS } from "@/constants/colors";
-import { usePhotoCalendar } from "@/hooks/usePhotoCalendar";
+import { FONTS } from "@/constants/fonts";
+import { SPACING } from "@/constants/spacing";
+import { useWeekCalendar } from "@/hooks/useWeekCalendar";
 import { useRouter } from "expo-router";
-import { useMemo } from "react";
 import {
   ActivityIndicator,
-  FlatList,
   StyleSheet,
-  useWindowDimensions,
+  Text,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const COLUMNS = 3;
-const GAP = 2;
-const H_PADDING = 2;
-
 export default function GridScreen() {
-  const { months, entriesMap, isLoading, isLoadingMore, canLoadMore, loadMore } =
-    usePhotoCalendar();
+  const { weeks, coverByWeek, isLoading, currentYear } = useWeekCalendar();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
 
-  const { cellWidth, cellHeight } = useMemo(() => {
-    const cw = Math.floor((width - H_PADDING * 2 - GAP * (COLUMNS - 1)) / COLUMNS);
-    return { cellWidth: cw, cellHeight: Math.floor(cw * 1.4) };
-  }, [width]);
-
-  const handleDayPress = (dateKey: string) => {
-    router.push(`/day/${dateKey}`);
+  const handleWeekPress = (weekKey: string) => {
+    router.push({ pathname: "/week/[weekId]", params: { weekId: weekKey } });
   };
 
   if (isLoading) {
     return (
-      <View style={[styles.container, styles.centered, { paddingTop: insets.top }]}>
+      <View
+        style={[styles.container, styles.centered, { paddingTop: insets.top }]}
+      >
         <ActivityIndicator color={COLORS.textSecondary} />
       </View>
     );
@@ -42,35 +33,16 @@ export default function GridScreen() {
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
-      <FlatList
-        data={months}
-        keyExtractor={(item) => item.key}
-        inverted
-        renderItem={({ item }) => (
-          <PhotoMonthSection
-            year={item.year}
-            month={item.month}
-            entriesMap={entriesMap}
-            onDayPress={handleDayPress}
-            cellWidth={cellWidth}
-            cellHeight={cellHeight}
-          />
-        )}
-        onEndReached={canLoadMore ? loadMore : undefined}
-        onEndReachedThreshold={0.5}
-        ListFooterComponent={
-          isLoadingMore ? (
-            <View style={styles.loadingMore}>
-              <ActivityIndicator color={COLORS.textSecondary} />
-            </View>
-          ) : null
+      <WeekGrid
+        weeks={weeks}
+        coverByWeek={coverByWeek}
+        onWeekPress={handleWeekPress}
+        headerComponent={
+          <View style={styles.header}>
+            <Text style={styles.yearText}>{currentYear}</Text>
+            <Text style={styles.subtitle}>52 semanas · una foto por momento</Text>
+          </View>
         }
-        contentContainerStyle={[styles.listContent, { paddingHorizontal: H_PADDING }]}
-        showsVerticalScrollIndicator={false}
-        removeClippedSubviews
-        initialNumToRender={3}
-        maxToRenderPerBatch={2}
-        windowSize={5}
       />
     </View>
   );
@@ -85,11 +57,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  listContent: {
-    paddingBottom: 20,
+  header: {
+    paddingVertical: SPACING.lg,
+    paddingHorizontal: SPACING.xs,
   },
-  loadingMore: {
-    paddingVertical: 16,
-    alignItems: "center",
+  yearText: {
+    color: COLORS.textPrimary,
+    fontSize: 32,
+    fontFamily: FONTS.bold,
+  },
+  subtitle: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    fontFamily: FONTS.regular,
+    marginTop: 2,
   },
 });
