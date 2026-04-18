@@ -52,6 +52,10 @@ async function runMigrations(db: SQLiteDatabase): Promise<void> {
   if (currentVersion < 2) {
     await migrateV2(db);
   }
+
+  if (currentVersion < 3) {
+    await migrateV3(db);
+  }
 }
 
 async function migrateV2(db: SQLiteDatabase): Promise<void> {
@@ -59,6 +63,14 @@ async function migrateV2(db: SQLiteDatabase): Promise<void> {
     ALTER TABLE day_entry ADD COLUMN local_photo_uri TEXT;
 
     PRAGMA user_version = 2;
+  `);
+}
+
+async function migrateV3(db: SQLiteDatabase): Promise<void> {
+  await db.execAsync(`
+    ALTER TABLE day_entry ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0;
+
+    PRAGMA user_version = 3;
   `);
 }
 

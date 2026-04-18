@@ -112,6 +112,10 @@ export default function RootLayout() {
                         headerBackTitle: "Regresar",
                       }}
                     />
+                    <Stack.Screen
+                      name="week/[weekId]"
+                      options={{ headerShown: false }}
+                    />
                   </Stack>
                 </AuthRouter>
                 <StatusBar style="light" />
